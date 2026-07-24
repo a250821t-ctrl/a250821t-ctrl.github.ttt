@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ヘルシーサーチ— 栄養がわかる料理検索</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --primary: #2E7D52;
+    --primary-light: #4CAF7D;
+    --primary-container: #C8F2D8;
+    --on-primary-container: #06301A;
+    --secondary: #FB8C00;
+    --tertiary: #1E88E5;
+    --error: #D32F2F;
+    --surface: #FFFFFF;
+    --surface-dim: #F4F7F4;
+    --surface-container: #EEF3EE;
+    --surface-container-high: #E6ECE7;
+    --outline: #C4CDC5;
+    --on-surface: #1A1C1A;
+    --on-surface-variant: #46493F;
+    --text-3: #606658;
+    --radius-xs: 8px;
+    --radius-sm: 14px;
+    --radius-md: 20px;
+    --radius-lg: 28px;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+    --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
+  }
+
+  body {
+    font-family: 'Noto Sans JP', 'Roboto', sans-serif;
+    background: #DCE4DD;
+    color: var(--on-surface);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 16px 48px;
+  }
+
+  .phone {
+    width: 390px;
+    min-height: 740px;
+    background: var(--surface-dim);
+    border-radius: 40px;
+    overflow: hidden;
+    box-shadow:
+      0 1px 2px rgba(0,0,0,0.10),
+      0 12px 28px rgba(20,30,20,0.20),
+      0 0 0 1px rgba(0,0,0,0.05);
+    position: relative;
+    isolation: isolate;
+  }
+
+  .screen {
+    display: none; flex-direction: column; min-height: 740px;
+    position: absolute; inset: 0; background: var(--surface-dim);
+  }
+  .screen.active { display: flex; animation: screenIn 0.32s var(--ease-emphasized); z-index: 2; }
+  .screen.leaving { display: flex; animation: screenOut 0.28s var(--ease); z-index: 1; }
+
+  @keyframes screenIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes screenOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  /* STATUS BAR */
+  .status-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 26px 0;
+    font-size: 13px; font-weight: 500; color: var(--on-surface);
+    flex-shrink: 0;
+  }
+  .status-bar .dots { display: flex; gap: 3px; align-items: center; }
+  .status-bar .dots span { width: 4px; height: 4px; border-radius: 50%; background: var(--on-surface); }
+
+  /* HEADER & BACK BUTTON */
+  .header {
+    padding: 12px 16px 16px;
+    display: flex; align-items: center; gap: 12px;
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(0,0,0,0.04);
+  }
+  .header-back-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 8px 14px; border-radius: 20px; border: 1.5px solid var(--outline);
+    background: var(--surface); color: var(--on-surface);
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    transition: all 0.2s var(--ease);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+  .header-back-btn:active {
+    background: var(--surface-container-high);
+    transform: scale(0.96);
+  }
+  .header-title { font-size: 18px; font-weight: 700; letter-spacing: 0.1px; }
+
+  /* HOME SCREEN */
+  #screen-home { background: var(--surface-dim); }
+  .home-hero {
+    padding: 24px 26px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .home-logo-row { display: flex; align-items: center; gap: 14px; }
+  .home-logo-mark {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(46,125,82,0.3);
+    flex-shrink: 0;
+  }
+  .home-logo-mark svg { width: 34px; height: 34px; fill: none; }
+  .home-logo-text { font-size: 21px; font-weight: 800; color: var(--on-surface); letter-spacing: -0.3px; }
+  .home-logo-text span { color: var(--primary); }
+  .home-logo-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; font-weight: 500; }
+  
+  .avatar-btn {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--surface); border: 1.5px solid var(--outline); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--primary); transition: all 0.2s;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+  }
+  .avatar-btn:active { background: var(--surface-container-high); }
+
+  /* SEARCH BOX */
+  .search-box {
+    margin: 0 22px;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface);
+    border: 2px solid var(--outline);
+    border-radius: 28px;
+    padding: 10px 14px 10px 18px;
+    transition: all 0.2s var(--ease);
+    position: relative;
+  }
+  .search-box:focus-within { border-color: var(--primary); box-shadow: 0 4px 12px rgba(46,125,82,0.1); }
+  .search-box input {
+    flex: 1; border: none; outline: none;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px; color: var(--on-surface); background: transparent;
+  }
+  .search-clear {
+    border: none; background: var(--outline); color: var(--surface);
+    width: 20px; height: 20px; border-radius: 50%; font-size: 12px;
+    display: none; align-items: center; justify-content: center; cursor: pointer;
+    font-weight: 700;
+  }
+  .search-box input:not(:placeholder-shown) ~ .search-clear { display: flex; }
+  
+  .search-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--primary); border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(46,125,82,0.4); flex-shrink: 0;
+  }
+  .search-btn svg { width: 17px; height: 17px; stroke: white; fill: none; stroke-width: 2.4; }
+
+  .section-label {
+    padding: 26px 26px 13px;
+    font-size: 12px; font-weight: 700; color: var(--text-3);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .quick-tags { display: flex; gap: 9px; padding: 0 22px; flex-wrap: wrap; }
+  .tag {
+    padding: 9px 17px; border-radius: 10px;
+    background: var(--surface); color: var(--on-surface-variant);
+    font-size: 13.5px; font-weight: 500; cursor: pointer;
+    border: 1.5px solid var(--outline); transition: all 0.18s var(--ease);
+  }
+  .tag:active { background: var(--primary-container); border-color: var(--primary-light); }
+
+  .today-card {
+    margin: 22px 22px 0;
+    background: linear-gradient(155deg, var(--primary) 0%, #245f3f 100%);
+    border-radius: var(--radius-lg); padding: 22px 22px 24px; color: white; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(36,95,63,0.35); position: relative; overflow: hidden;
+  }
+  .today-card-label { font-size: 12.5px; opacity: 0.85; margin-bottom: 6px; font-weight: 500; }
+  .today-card-title { font-size: 21px; font-weight: 700; margin-bottom: 18px; }
+  .today-card-bars { display: flex; gap: 8px; align-items: flex-end; height: 44px; }
+  .bar-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; }
+  .bar { width: 100%; border-radius: 5px; background: rgba(255,255,255,0.22); position: relative; overflow: hidden; }
+  .bar-fill { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(255,255,255,0.95); border-radius: 5px; transition: height 0.7s var(--ease-emphasized); }
+  .bar-name { font-size: 10px; opacity: 0.8; font-weight: 500; }
+
+  .profile-link {
+    margin: 14px 22px 0; display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border: 2px solid var(--outline);
+    border-radius: var(--radius-sm); padding: 14px 18px; cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02); transition: border-color 0.2s;
+  }
+  .profile-link:active { border-color: var(--primary-light); background: var(--surface-container); }
+  .profile-link span:first-child { font-size: 13px; color: var(--on-surface); font-weight: 700; }
+  .profile-link span:last-child { background: var(--surface-container-high); width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--primary); }
+
+  /* PROFILE SCREEN */
+  .profile-body { padding: 16px 22px 32px; flex: 1; overflow-y: auto; }
+  .form-row { margin-bottom: 20px; }
+  .form-label { font-size: 13.5px; font-weight: 700; color: var(--on-surface); margin-bottom: 9px; display: block; }
+  .form-input {
+    width: 100%; padding: 14px 16px; border: 2px solid var(--outline);
+    border-radius: var(--radius-sm); font-size: 15px; color: var(--on-surface); outline: none; background: var(--surface);
+    transition: border-color 0.2s;
+  }
+  .form-input:focus { border-color: var(--primary); }
+  .gender-toggle { display: flex; gap: 9px; }
+  .gender-btn { flex: 1; padding: 13px; text-align: center; border: 2px solid var(--outline); border-radius: var(--radius-sm); font-size: 14px; font-weight: 700; cursor: pointer; background: var(--surface); color: var(--on-surface-variant); }
+  .gender-btn.active { background: var(--primary); border-color: var(--primary); color: white; }
+  .activity-options { display: flex; flex-direction: column; gap: 9px; }
+  .activity-opt { padding: 13px 16px; border: 2px solid var(--outline); border-radius: var(--radius-sm); cursor: pointer; background: var(--surface); }
+  .activity-opt.active { background: var(--primary-container); border-color: var(--primary); }
+  .activity-opt-title { font-size: 14px; font-weight: 700; }
+  .activity-opt-desc { font-size: 12px; color: var(--text-3); margin-top: 3px; }
+  .save-btn {
+    margin-top: 10px; width: 100%; padding: 16px; background: var(--primary); color: white; border: none;
+    border-radius: 28px; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 10px rgba(46,125,82,0.35);
+  }
+
+  /* RESULTS SCREEN */
+  .search-mini-box { display: flex; align-items: center; gap: 10px; background: var(--surface-container-high); border-radius: 28px; padding: 8px 16px; flex: 1; border: 1.5px solid var(--outline); }
+  .search-mini-box span { flex: 1; font-size: 14px; color: var(--on-surface); font-weight: 700; }
+  .results-count { font-size: 13px; font-weight: 700; color: var(--text-3); padding: 14px 24px 6px; }
+  .results-list { flex: 1; padding: 0 18px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .recipe-card { display: flex; gap: 14px; padding: 12px; border-radius: var(--radius-md); border: 1.5px solid transparent; cursor: pointer; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,0.05); transition: border-color 0.15s; }
+  .recipe-card:active { border-color: var(--primary-light); }
+  .recipe-thumb { width: 76px; height: 76px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+  .recipe-info { flex: 1; min-width: 0; }
+  .recipe-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .recipe-meta { font-size: 12px; color: var(--text-3); margin-bottom: 9px; }
+  .recipe-nutrients { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nutrient-pill { padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; }
+  .pill-cal { background: #FFF1DC; color: #A85B00; }
+  .pill-pro { background: #DDEBFB; color: #1565C0; }
+  .pill-carb { background: var(--primary-container); color: var(--on-primary-container); }
+  .pill-fat { background: #FBE2E2; color: #B23B3B; }
+  .no-results { padding: 40px 24px; text-align: center; color: var(--on-surface-variant); }
+
+  /* DETAIL SCREEN */
+  .detail-hero { height: 200px; display: flex; align-items: center; justify-content: center; position: relative; flex-shrink: 0; }
+  .detail-hero-overlay { position: absolute; bottom: 0; left: 0; right: 0; height: 70px; background: linear-gradient(to bottom, transparent, var(--surface-dim)); }
+  
+  .detail-back-bar {
+    position: absolute; top: 12px; left: 16px; z-index: 10;
+  }
+  
+  .detail-body { padding: 22px 22px 32px; flex: 1; overflow-y: auto; position: relative; z-index: 1; }
+  .detail-title { font-size: 23px; font-weight: 700; margin-bottom: 5px; color: var(--on-surface); }
+  .detail-sub { font-size: 13px; color: var(--text-3); margin-bottom: 22px; }
+  .nut-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
+  .nut-card { background: var(--surface); border: 1.5px solid var(--outline); border-radius: var(--radius-sm); padding: 14px 16px; }
+  .nut-card-label { font-size: 11px; color: var(--text-3); font-weight: 700; margin-bottom: 4px; }
+  .nut-card-val { font-size: 22px; font-weight: 700; }
+  .nut-cal .nut-card-val { color: var(--secondary); }
+  .nut-pro .nut-card-val { color: #1565C0; }
+  .nut-carb .nut-card-val { color: var(--primary); }
+  .nut-fat .nut-card-val { color: #B23B3B; }
+
+  .timing-selector { display: flex; gap: 6px; background: var(--surface-container-high); padding: 4px; border-radius: 12px; margin-bottom: 20px; border: 1px solid var(--outline); }
+  .timing-btn { flex: 1; border: none; background: transparent; padding: 10px 0; font-size: 13px; font-weight: 700; color: var(--on-surface-variant); border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+  .timing-btn.active { background: var(--surface); color: var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+
+  .vitamin-section { margin-bottom: 22px; }
+  .vitamin-tags { display: flex; gap: 9px; flex-wrap: wrap; }
+  .vitamin-tag { display: flex; flex-direction: column; align-items: center; background: var(--surface); border: 1.5px solid var(--outline); border-radius: var(--radius-sm); padding: 10px 14px; min-width: 68px; }
+  .vitamin-tag-name { font-size: 10.5px; color: var(--text-3); font-weight: 700; }
+  .vitamin-tag-val { font-size: 14px; color: var(--on-surface); font-weight: 700; margin-top: 3px; }
+  .section-head { font-size: 15.5px; font-weight: 700; margin-bottom: 14px; border-left: 4px solid var(--primary); padding-left: 8px; }
+  .recipe-steps { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+  .step { display: flex; gap: 14px; align-items: flex-start; }
+  .step-num { width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: white; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .step-text { font-size: 13.5px; color: var(--on-surface-variant); line-height: 1.65; }
+  .add-btn { margin: 24px 0 0; width: 100%; padding: 16px; background: var(--primary); color: white; border: none; border-radius: 28px; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(46,125,82,0.4); }
+
+  /* SUMMARY SCREEN */
+  .summary-body { padding: 16px 22px 32px; flex: 1; overflow-y: auto; }
+  .summary-date { font-size: 13px; font-weight: 700; color: var(--text-3); margin-bottom: 22px; }
+  .cal-circle-wrap { display: flex; justify-content: center; margin-bottom: 26px; }
+  .cal-circle { width: 168px; height: 168px; position: relative; }
+  .cal-circle svg { width: 168px; height: 168px; transform: rotate(-90deg); }
+  #cal-ring { transition: stroke-dashoffset 0.8s var(--ease-emphasized); }
+  .cal-circle-inner { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; width: 85%; }
+  .cal-big { font-size: 28px; font-weight: 800; color: var(--primary); line-height: 1.1; margin-bottom: 2px; }
+  .cal-label { font-size: 11px; color: var(--text-3); font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+  .cal-target-sub { font-size: 11px; color: var(--text-3); opacity: 0.75; margin-top: 2px; font-weight: 500; }
+  
+  .nut-bars { display: flex; flex-direction: column; gap: 16px; margin-bottom: 26px; background: var(--surface); border: 1.5px solid var(--outline); border-radius: var(--radius-md); padding: 18px 18px; }
+  .nut-bar-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 7px; }
+  .nut-bar-name { font-weight: 700; }
+  .nut-bar-track { height: 9px; background: var(--surface-container); border-radius: 50px; overflow: hidden; }
+  .nut-bar-fill { height: 100%; border-radius: 50px; transition: width 0.8s var(--ease-emphasized); }
+  .fill-pro { background: linear-gradient(90deg, #2196F3, #42A5F5); }
+  .fill-carb { background: linear-gradient(90deg, var(--primary), var(--primary-light)); }
+  .fill-fat { background: linear-gradient(90deg, #E57373, #EF9A9A); }
+  
+  .meal-log { background: var(--surface); border: 1.5px solid var(--outline); border-radius: var(--radius-md); padding: 6px 16px; }
+  .meal-item { display: flex; align-items: center; gap: 13px; padding: 13px 0; border-bottom: 1px solid var(--surface-container); }
+  .meal-item:last-child { border-bottom: none; }
+  .meal-info { flex: 1; }
+  .meal-name { font-size: 14px; font-weight: 700; }
+  .meal-time { font-size: 11.5px; color: var(--text-3); font-weight: 500; }
+  .meal-icon { width: 42px; height: 42px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+  .meal-cal { font-size: 13.5px; font-weight: 700; color: var(--secondary); }
+  
+  .delete-item-btn {
+    color: var(--text-3); border: 1.5px solid var(--outline); background: var(--surface);
+    width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.2s;
+  }
+  .delete-item-btn:hover { color: var(--error); border-color: var(--error); background: #FFF5F5; }
+  
+  .clear-log-btn { background: var(--surface); border: 1.5px solid var(--error); color: var(--error); padding: 8px 14px; border-radius: 20px; font-size: 12.5px; cursor: pointer; font-weight: 700; transition: all 0.2s; }
+  .clear-log-btn:active { background: #FFF5F5; transform: scale(0.96); }
+
+  /* BOTTOM NAV */
+  .bottom-nav { display: flex; padding: 10px 12px 22px; background: var(--surface); flex-shrink: 0; gap: 4px; box-shadow: 0 -2px 8px rgba(0,0,0,0.04); border-top: 1px solid rgba(0,0,0,0.04); }
+  .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; color: var(--text-3); padding: 6px 0 2px; border-radius: 16px; }
+  .nav-item-pill { padding: 4px 20px; border-radius: 16px; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
+  .nav-item.active .nav-item-pill { background: var(--primary-container); }
+  .nav-item.active { color: var(--on-primary-container); font-weight: 700; }
+  .nav-item svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2.3; }
+  .nav-item span:last-child { font-size: 11px; }
+
+  /* TOAST */
+  .toast { position: absolute; bottom: 92px; left: 20px; right: 20px; background: #2B2F2A; color: white; padding: 14px 20px; border-radius: var(--radius-sm); font-size: 13.5px; opacity: 0; transform: translateY(12px); transition: all 0.25s var(--ease-emphasized); pointer-events: none; z-index: 50; display: flex; align-items: center; gap: 10px; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <!-- SCREEN 1: HOME -->
+  <div class="screen active" id="screen-home">
+    <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+    <div class="home-hero">
+      <div class="home-logo-row">
+        <div class="home-logo-mark">
+          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" stroke="white" stroke-width="2.5" stroke-dasharray="6 4" /><line x1="50" y1="18" x2="50" y2="82" stroke="white" stroke-width="3"/></svg>
+        </div>
+        <div>
+          <div class="home-logo-text">ヘルシー<span>サーチ</span></div>
+          <div class="home-logo-sub">料理を検索して、栄養をチェック</div>
+        </div>
+      </div>
+      <button class="avatar-btn" onclick="showScreen('screen-profile')" title="目標設定を開く">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+      </button>
+    </div>
+    <div class="search-box">
+      <input type="text" id="search-input" placeholder="例：チャーハン、オムライス、うどん…" oninput="toggleClearBtn()" onkeypress="if(event.key === 'Enter') doSearch()"/>
+      <button class="search-clear" id="search-clear-btn" onclick="clearSearchInput()">×</button>
+      <button class="search-btn" onclick="doSearch()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+    </div>
+
+    <div class="section-label">よく検索される</div>
+    <div class="quick-tags">
+      <div class="tag" onclick="quickSearch('チャーハン')">チャーハン</div>
+      <div class="tag" onclick="quickSearch('オムライス')">オムライス</div>
+      <div class="tag" onclick="quickSearch('生姜焼き')">生姜焼き</div>
+      <div class="tag" onclick="quickSearch('うどん')">うどん</div>
+      <div class="tag" onclick="quickSearch('プロテイン')">プロテイン</div>
+    </div>
+
+    <div class="today-card" onclick="showScreen('screen-summary')">
+      <div class="today-card-label">今日の栄養サマリー</div>
+      <div class="today-card-title" id="home-cal-title">0 kcal 摂取済み</div>
+      <div class="today-card-bars">
+        <div class="bar-wrap"><div class="bar" style="height:40px"><div class="bar-fill" id="home-bar-pro"></div></div><div class="bar-name">たんぱく</div></div>
+        <div class="bar-wrap"><div class="bar" style="height:40px"><div class="bar-fill" id="home-bar-carb"></div></div><div class="bar-name">炭水化物</div></div>
+        <div class="bar-wrap"><div class="bar" style="height:40px"><div class="bar-fill" id="home-bar-fat"></div></div><div class="bar-name">脂質</div></div>
+      </div>
+    </div>
+    <div class="profile-link" onclick="showScreen('screen-profile')"><span id="profile-summary-text">体格を登録して目標値を計算する</span><span>›</span></div>
+    <div style="flex:1"></div>
+    <div class="bottom-nav">
+      <div class="nav-item active"><div class="nav-item-pill"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div><span>ホーム</span></div>
+      <div class="nav-item" onclick="showScreen('screen-results'); doSearch();"><div class="nav-item-pill"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></div><span>検索</span></div>
+      <div class="nav-item" onclick="showScreen('screen-summary')"><div class="nav-item-pill"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/></svg></div><span>栄養</span></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: PROFILE -->
+  <div class="screen" id="screen-profile">
+    <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+    <div class="header">
+      <button class="header-back-btn" onclick="showScreen('screen-home')">‹ 戻る</button>
+      <div class="header-title">体格・目標設定</div>
+    </div>
+    <div class="profile-body">
+      <div class="form-row">
+        <label class="form-label">性別</label>
+        <div class="gender-toggle">
+          <div class="gender-btn active" id="gender-male" onclick="setGender('male')">男性</div>
+          <div class="gender-btn" id="gender-female" onclick="setGender('female')">女性</div>
+        </div>
+      </div>
+      <div class="form-row"><label class="form-label">年齢</label><input type="number" class="form-input" id="input-age" value="22"></div>
+      <div class="form-row"><label class="form-label">身長（cm）</label><input type="number" class="form-input" id="input-height" value="170"></div>
+      <div class="form-row"><label class="form-label">体重（kg）</label><input type="number" class="form-input" id="input-weight" value="60"></div>
+      <div class="form-row">
+        <label class="form-label">活動レベル</label>
+        <div class="activity-options">
+          <div class="activity-opt" data-level="1.2" onclick="setActivity(this)"><div class="activity-opt-title">ほぼ運動しない</div></div>
+          <div class="activity-opt active" data-level="1.55" onclick="setActivity(this)"><div class="activity-opt-title">筋トレ・運動をしている</div></div>
+        </div>
+      </div>
+      <button class="save-btn" onclick="saveProfile()">目標値を計算して保存</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: RESULTS -->
+  <div class="screen" id="screen-results">
+    <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+    <div class="header">
+      <button class="header-back-btn" onclick="showScreen('screen-home')">‹ 戻る</button>
+      <div class="search-mini-box"><span>料理検索結果</span></div>
+    </div>
+    <div class="results-count" id="results-count">0件の結果</div>
+    <div class="results-list" id="results-list"></div>
+  </div>
+
+  <!-- SCREEN 4: DETAIL -->
+  <div class="screen" id="screen-detail">
+    <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+    <div class="detail-hero" id="detail-emoji">
+      <div class="detail-back-bar">
+        <button class="header-back-btn" onclick="showScreen('screen-results')">‹ 検索結果へ戻る</button>
+      </div>
+      <div class="detail-hero-overlay"></div>
+    </div>
+    <div class="detail-body">
+      <div class="detail-title" id="detail-title"></div>
+      <div class="detail-sub" id="detail-sub"></div>
+
+      <div class="form-label" style="margin-bottom:6px;">食事のタイミング</div>
+      <div class="timing-selector">
+        <button class="timing-btn active" data-timing="morning" onclick="setMealTiming('morning')">朝食</button>
+        <button class="timing-btn" data-timing="noon" onclick="setMealTiming('noon')">昼食</button>
+        <button class="timing-btn" data-timing="night" onclick="setMealTiming('night')">夕食</button>
+        <button class="timing-btn" data-timing="snack" onclick="setMealTiming('snack')">間食</button>
+      </div>
+
+      <div class="nut-grid">
+        <div class="nut-card nut-cal"><div class="nut-card-label">エネルギー</div><span class="nut-card-val" id="d-cal"></span> kcal</div>
+        <div class="nut-card nut-pro"><div class="nut-card-label">たんぱく質</div><span class="nut-card-val" id="d-pro"></span> g</div>
+        <div class="nut-card nut-carb"><div class="nut-card-label">炭水化物</div><span class="nut-card-val" id="d-carb"></span> g</div>
+        <div class="nut-card nut-fat"><div class="nut-card-label">脂質</div><span class="nut-card-val" id="d-fat"></span> g</div>
+      </div>
+
+      <div class="vitamin-section">
+        <div class="section-head">含まれる主なビタミン</div>
+        <div class="vitamin-tags" id="detail-vitamins"></div>
+      </div>
+
+      <div class="section-head">作り方</div>
+      <ol class="recipe-steps" id="detail-steps"></ol>
+      <button class="add-btn" onclick="addSelectedToLog()">＋ 今日の食事に追加</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 5: SUMMARY -->
+  <div class="screen" id="screen-summary">
+    <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+    <div class="header">
+      <button class="header-back-btn" onclick="showScreen('screen-home')">‹ 戻る</button>
+      <div class="header-title">今日の栄養まとめ</div>
+    </div>
+    <div class="summary-body">
+      <div class="summary-date" id="summary-date"></div>
+      <div class="cal-circle-wrap">
+        <div class="cal-circle">
+          <svg viewBox="0 0 160 160">
+            <circle cx="80" cy="80" r="65" fill="none" stroke="#e0ead8" stroke-width="12"/>
+            <circle cx="80" cy="80" r="65" fill="none" stroke="#2d6a4f" stroke-width="12" stroke-dasharray="408" stroke-dashoffset="408" id="cal-ring"/>
+          </svg>
+          <div class="cal-circle-inner">
+            <div class="cal-label">摂取量</div>
+            <div class="cal-big" id="total-cal">0</div>
+            <div class="cal-label">kcal</div>
+            <div class="cal-target-sub" id="cal-target-label">目標 2,000 kcal</div>
+          </div>
+        </div>
+      </div>
+      <div class="nut-bars">
+        <div class="nut-bar-row"><div class="nut-bar-top"><span class="nut-bar-name">たんぱく質</span><span class="nut-bar-val" id="sum-pro">0g / 65g</span></div><div class="nut-bar-track"><div class="nut-bar-fill fill-pro"></div></div></div>
+        <div class="nut-bar-row"><div class="nut-bar-top"><span class="nut-bar-name">炭水化物</span><span class="nut-bar-val" id="sum-carb">0g / 260g</span></div><div class="nut-bar-track"><div class="nut-bar-fill fill-carb"></div></div></div>
+        <div class="nut-bar-row"><div class="nut-bar-top"><span class="nut-bar-name">脂質</span><span class="nut-bar-val" id="sum-fat">0g / 60g</span></div><div class="nut-bar-track"><div class="nut-bar-fill fill-fat"></div></div></div>
+      </div>
+      <div class="section-head" style="display:flex; justify-content:space-between; align-items:center;">
+        <span>食事の記録</span>
+        <button class="clear-log-btn" onclick="clearAllLogs()">全ログクリア</button>
+      </div>
+      <div class="meal-log" id="meal-log"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">食事に追加しました ✓</div>
+</div>
+
+<script>
+const FoodDataService = {
+  _mockDatabase: {
+    'チャーハン': [
+      { id: 'chahan-01', name: 'チャーハン（定番）', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400&q=80', cal: 520, pro: 18, carb: 72, fat: 16, vitamins: { 'B1': '0.15mg', 'B2': '0.12mg', 'E': '1.5mg' }, steps: ['ご飯を冷ます','卵を炒める','具材を合わせ強火で炒める'] },
+      { id: 'chahan-02', name: '野菜チャーハン', img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400&q=80', cal: 460, pro: 14, carb: 68, fat: 12, vitamins: { 'A': '120μg', 'C': '15mg', 'B1': '0.10mg' }, steps: ['野菜を細かく切る','野菜を炒めご飯を入れる'] }
+    ],
+    '唐揚げ': [
+      { id: 'karaage-01', name: '鶏もも唐揚げ', img: 'https://images.unsplash.com/photo-1562802378-063ec186a863?w=400&q=80', cal: 380, pro: 28, carb: 14, fat: 24, vitamins: { 'B6': '0.35mg', 'K': '12μg', 'ナイアシン': '6.2mg' }, steps: ['肉を切る','タレに15分漬ける','油で揚げる'] }
+    ],
+    '味噌汁': [
+      { id: 'misoshiru-01', name: '豆腐の味噌汁', img: 'https://images.unsplash.com/photo-1547592180-85f173990554?w=400&q=80', cal: 80, pro: 6, carb: 5, fat: 4, vitamins: { 'E': '0.4mg', 'B12': '0.2μg', '葉酸': '18μg' }, steps: ['出汁を沸かす','豆腐を入れる','味噌を溶く'] }
+    ],
+    'サラダ': [
+      { id: 'salad-01', name: 'グリーンサラダ', img: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=80', cal: 90, pro: 3, carb: 8, fat: 5, vitamins: { 'C': '35mg', 'A': '240μg', 'K': '80μg' }, steps: ['野菜をちぎる','ドレッシングをかける'] }
+    ],
+    'オムライス': [
+      { id: 'omurice-01', name: 'ふわとろオムライス', img: 'https://images.unsplash.com/photo-1627308595229-7830a5c91f9f?w=400&q=80', cal: 650, pro: 22, carb: 85, fat: 20, vitamins: { 'A': '180μg', 'B2': '0.25mg' }, steps: ['チキンライスを作る','卵3個に牛乳を混ぜて半熟に焼く','ライスに乗せてケチャップをかける'] }
+    ],
+    '生姜焼き': [
+      { id: 'shogayaki-01', name: '豚の生姜焼き', img: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400&q=80', cal: 360, pro: 24, carb: 8, fat: 22, vitamins: { 'B1': '0.92mg', 'B6': '0.42mg', 'ナイアシン': '5.5mg' }, steps: ['豚肉に小麦粉を薄くまぶす','タレ（生姜・醤油・みりん・酒）を合わせる','肉を炒めて火が通ったらタレを絡める'] }
+    ],
+    'うどん': [
+      { id: 'udon-01', name: 'きつねうどん', img: 'https://images.unsplash.com/photo-1618841557871-b4664fbf0c35?w=400&q=80', cal: 420, pro: 16, carb: 68, fat: 6, vitamins: { 'B1': '0.08mg', 'カルシウム': '45mg' }, steps: ['うどんの出汁を一煮立ちさせる','茹でたうどんを器に盛り、出汁をかける','味付け油揚げとネギをトッピングする'] }
+    ],
+    'プロテイン': [
+      { id: 'protein-01', name: 'ホエイプロテイン（水割り）', img: 'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?w=400&q=80', cal: 120, pro: 24, carb: 3, fat: 1, vitamins: { 'B6': '0.5mg', 'B12': '1.2μg', 'パントテン酸': '2.0mg' }, steps: ['シェイカーに水200mlを入れる','プロテインパウダーを1杯（約30g）入れる','粉っぽさがなくなるまでよく振る'] }
+    ]
+  },
+
+  async search(query) {
+    const q = query.trim();
+    let results = [];
+    if (q === '') {
+      for (const key in this._mockDatabase) { results = results.concat(this._mockDatabase[key]); }
+    } else {
+      for (const key in this._mockDatabase) {
+        const matched = this._mockDatabase[key].filter(item => item.name.includes(q));
+        results = results.concat(matched);
+      }
+    }
+    return results;
+  }
+};
+
+let currentSearchResults = [];
+let selectedRecipe = null;
+let selectedTiming = 'morning';
+
+const defaultInitialLogs = [
+  { name: 'おにぎり（鮭）', cal: 180, pro: 4, carb: 38, fat: 1, timing: 'morning', time: '07:30' },
+  { name: 'グリーンサラダ', cal: 90, pro: 3, carb: 8, fat: 5, timing: 'noon', time: '12:15' }
+];
+
+let mealLogs = JSON.parse(localStorage.getItem('nutri_meal_logs')) || defaultInitialLogs;
+let profile = JSON.parse(localStorage.getItem('nutri_profile')) || { gender: 'male', age: 22, height: 170, weight: 60, activity: 1.55 };
+let targets = { cal: 2000, pro: 65, carb: 260, fat: 60 };
+
+const timingConfig = {
+  morning: { label: '朝食', abbr: '朝', bg: '#d8f3dc', text: '#2d6a4f' },
+  noon:    { label: '昼食', abbr: '昼', bg: '#e3f2fd', text: '#1565c0' },
+  night:   { label: '夕食', abbr: '夕', bg: '#fce4ec', text: '#c62828' },
+  snack:   { label: '間食', abbr: '間', bg: '#fff3e0', text: '#b56000' }
+};
+
+function toggleClearBtn() {
+  const input = document.getElementById('search-input');
+  const clearBtn = document.getElementById('search-clear-btn');
+  clearBtn.style.display = input.value ? 'flex' : 'none';
+}
+
+function clearSearchInput() {
+  document.getElementById('search-input').value = '';
+  toggleClearBtn();
+  document.getElementById('search-input').focus();
+}
+
+function setGender(g) {
+  profile.gender = g;
+  document.getElementById('gender-male').classList.toggle('active', g === 'male');
+  document.getElementById('gender-female').classList.toggle('active', g === 'female');
+}
+
+function setActivity(el) {
+  document.querySelectorAll('.activity-opt').forEach(o => o.classList.remove('active'));
+  el.classList.add('active');
+  profile.activity = parseFloat(el.dataset.level);
+}
+
+function setMealTiming(timing) {
+  selectedTiming = timing;
+  document.querySelectorAll('.timing-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.timing === timing);
+  });
+}
+
+function calculateTargets() {
+  let bmr = (profile.gender === 'male')
+    ? 88.362 + (13.397 * profile.weight) + (4.799 * profile.height) - (5.677 * profile.age)
+    : 447.593 + (9.247 * profile.weight) + (3.098 * profile.height) - (4.330 * profile.age);
+
+  const tdee = bmr * profile.activity;
+  targets.cal = Math.round(tdee);
+  targets.pro = Math.round(profile.weight * 1.6);
+  const fatCal = tdee * 0.25;
+  targets.fat = Math.round(fatCal / 9);
+  targets.carb = Math.round((tdee - fatCal - (targets.pro * 4)) / 4);
+}
+
+function saveProfile() {
+  profile.age = parseFloat(document.getElementById('input-age').value) || 22;
+  profile.height = parseFloat(document.getElementById('input-height').value) || 170;
+  profile.weight = parseFloat(document.getElementById('input-weight').value) || 60;
+
+  localStorage.setItem('nutri_profile', JSON.stringify(profile));
+  calculateTargets();
+  applyDataToUI();
+  showScreen('screen-summary');
+}
+
+function applyDataToUI() {
+  let loggedCals = 0, loggedPro = 0, loggedCarb = 0, loggedFat = 0;
+  const logContainer = document.getElementById('meal-log');
+  logContainer.innerHTML = '';
+
+  mealLogs.forEach((item, index) => {
+    loggedCals += item.cal;
+    loggedPro += item.pro;
+    loggedCarb += item.carb;
+    loggedFat += item.fat;
+
+    const conf = timingConfig[item.timing] || timingConfig.snack;
+    const div = document.createElement('div');
+    div.className = 'meal-item';
+    div.innerHTML = `
+      <div class="meal-icon" style="background:${conf.bg};color:${conf.text}">${conf.abbr}</div>
+      <div class="meal-info">
+        <div class="meal-name">${item.name}</div>
+        <div class="meal-time">${conf.label} · ${item.time}</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span class="meal-cal">${item.cal} kcal</span>
+        <button class="delete-item-btn" onclick="deleteLogItem(${index})" title="削除">×</button>
+      </div>
+    `;
+    logContainer.appendChild(div);
+  });
+
+  document.getElementById('total-cal').textContent = loggedCals.toLocaleString();
+  document.getElementById('cal-target-label').textContent = `目標 ${targets.cal.toLocaleString()} kcal`;
+  document.getElementById('sum-pro').textContent = `${loggedPro}g / ${targets.pro}g`;
+  document.getElementById('sum-carb').textContent = `${loggedCarb}g / ${targets.carb}g`;
+  document.getElementById('sum-fat').textContent = `${loggedFat}g / ${targets.fat}g`;
+
+  const calPct = Math.min(loggedCals / targets.cal, 1);
+  document.getElementById('cal-ring').setAttribute('stroke-dashoffset', 408 - 408 * calPct);
+
+  document.querySelector('.fill-pro').style.width = Math.min((loggedPro / targets.pro) * 100, 100) + '%';
+  document.querySelector('.fill-carb').style.width = Math.min((loggedCarb / targets.carb) * 100, 100) + '%';
+  document.querySelector('.fill-fat').style.width = Math.min((loggedFat / targets.fat) * 100, 100) + '%';
+
+  document.getElementById('home-cal-title').textContent = `${loggedCals.toLocaleString()} kcal 摂取済み`;
+  document.getElementById('home-bar-pro').style.height = Math.min((loggedPro / targets.pro) * 100, 100) + '%';
+  document.getElementById('home-bar-carb').style.height = Math.min((loggedCarb / targets.carb) * 100, 100) + '%';
+  document.getElementById('home-bar-fat').style.height = Math.min((loggedFat / targets.fat) * 100, 100) + '%';
+
+  document.getElementById('profile-summary-text').textContent = `目標 ${targets.cal.toLocaleString()}kcal・P${targets.pro}g／タップで再設定`;
+}
+
+async function doSearch() {
+  const q = document.getElementById('search-input').value;
+  currentSearchResults = await FoodDataService.search(q);
+
+  const list = document.getElementById('results-list');
+  if (currentSearchResults.length === 0) {
+    document.getElementById('results-count').textContent = '0件の結果';
+    list.innerHTML = `<div class="no-results">「${q}」に該当する料理が見つかりませんでした。</div>`;
+  } else {
+    document.getElementById('results-count').textContent = currentSearchResults.length + '件の結果';
+    list.innerHTML = currentSearchResults.map((r, i) => `
+      <div class="recipe-card" onclick="showDetail(${i})">
+        <div class="recipe-thumb"><img src="${r.img}" style="width:100%;height:100%;object-fit:cover"></div>
+        <div class="recipe-info">
+          <div class="recipe-name">${r.name}</div>
+          <div class="recipe-meta">1人前</div>
+          <div class="recipe-nutrients">
+            <span class="nutrient-pill pill-cal">${r.cal}kcal</span>
+            <span class="nutrient-pill pill-pro">P ${r.pro}g</span>
+            <span class="nutrient-pill pill-carb">C ${r.carb}g</span>
+            <span class="nutrient-pill pill-fat">F ${r.fat}g</span>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+  showScreen('screen-results');
+}
+
+function quickSearch(q) {
+  document.getElementById('search-input').value = q;
+  toggleClearBtn();
+  doSearch();
+}
+
+function showDetail(idx) {
+  selectedRecipe = currentSearchResults[idx];
+  setMealTiming('morning');
+
+  document.getElementById('detail-title').textContent = selectedRecipe.name;
+  document.getElementById('detail-emoji').innerHTML = `
+    <div class="detail-back-bar">
+      <button class="header-back-btn" onclick="showScreen('screen-results')">‹ 検索結果へ戻る</button>
+    </div>
+    <img src="${selectedRecipe.img}" style="width:100%;height:100%;object-fit:cover">
+    <div class="detail-hero-overlay"></div>
+  `;
+  document.getElementById('detail-sub').textContent = `1人前`;
+  document.getElementById('d-cal').textContent = selectedRecipe.cal;
+  document.getElementById('d-pro').textContent = selectedRecipe.pro;
+  document.getElementById('d-carb').textContent = selectedRecipe.carb;
+  document.getElementById('d-fat').textContent = selectedRecipe.fat;
+
+  const vitContainer = document.getElementById('detail-vitamins');
+  vitContainer.innerHTML = '';
+  if (selectedRecipe.vitamins && Object.keys(selectedRecipe.vitamins).length > 0) {
+    for (const [vitName, vitVal] of Object.entries(selectedRecipe.vitamins)) {
+      const tag = document.createElement('div');
+      tag.className = 'vitamin-tag';
+      tag.innerHTML = `
+        <div class="vitamin-tag-name">${vitName}</div>
+        <div class="vitamin-tag-val">${vitVal}</div>
+      `;
+      vitContainer.appendChild(tag);
+    }
+  } else {
+    vitContainer.innerHTML = '<div style="font-size: 12px; color: var(--text-3); padding-left: 4px;">データなし</div>';
+  }
+
+  document.getElementById('detail-steps').innerHTML = selectedRecipe.steps.map((s,i)=>`
+    <li class="step"><div class="step-num">${i+1}</div><div class="step-text">${s}</div></li>
+  `).join('');
+  showScreen('screen-detail');
+}
+
+function addSelectedToLog() {
+  if (!selectedRecipe) return;
+  
+  const now = new Date();
+  const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+  const newLogItem = {
+    name: selectedRecipe.name,
+    cal: selectedRecipe.cal,
+    pro: selectedRecipe.pro,
+    carb: selectedRecipe.carb,
+    fat: selectedRecipe.fat,
+    timing: selectedTiming,
+    time: timeStr
+  };
+
+  mealLogs.push(newLogItem);
+  localStorage.setItem('nutri_meal_logs', JSON.stringify(mealLogs));
+  applyDataToUI();
+
+  showScreen('screen-summary');
+
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function clearAllLogs() {
+  if(confirm("本日の食事記録をすべて削除しますか？")) {
+    mealLogs = [];
+    localStorage.setItem('nutri_meal_logs', JSON.stringify(mealLogs));
+    applyDataToUI();
+  }
+}
+
+function deleteLogItem(index) {
+  if (confirm("この記録を削除しますか？")) {
+    mealLogs.splice(index, 1);
+    localStorage.setItem('nutri_meal_logs', JSON.stringify(mealLogs));
+    applyDataToUI();
+  }
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+
+  document.querySelectorAll('.bottom-nav .nav-item').forEach(item => {
+    item.classList.remove('active');
+  });
+  if (id === 'screen-home') {
+    document.querySelector('.bottom-nav .nav-item:nth-child(1)').classList.add('active');
+  } else if (id === 'screen-results') {
+    document.querySelector('.bottom-nav .nav-item:nth-child(2)').classList.add('active');
+  } else if (id === 'screen-summary') {
+    document.querySelector('.bottom-nav .nav-item:nth-child(3)').classList.add('active');
+  }
+}
+
+function initApp() {
+  document.getElementById('input-age').value = profile.age;
+  document.getElementById('input-height').value = profile.height;
+  document.getElementById('input-weight').value = profile.weight;
+  setGender(profile.gender);
+  
+  const targetOpt = document.querySelector(`.activity-opt[data-level="${profile.activity}"]`);
+  if(targetOpt) setActivity(targetOpt);
+
+  calculateTargets();
+  applyDataToUI();
+  toggleClearBtn();
+
+  const today = new Date();
+  document.getElementById('summary-date').textContent = `${today.getFullYear()}年${today.getMonth()+1}月${today.getDate()}日（${['日','月','火','水','木','金','土'][today.getDay()]}）`;
+}
+
+initApp();
+</script>
+</body>
+</html>
